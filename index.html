@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TOTP MFA PoC</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+
+        .section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #eee;
+            border-radius: 8px;
+        }
+
+        button {
+            cursor: pointer;
+            padding: 8px 16px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        input {
+            padding: 8px;
+            margin-right: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        #qr-code {
+            margin-top: 20px;
+        }
+
+        .result {
+            margin-top: 10px;
+            font-weight: bold;
+        }
+
+        .success {
+            color: green;
+        }
+
+        .error {
+            color: red;
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+
+<body>
+    <h1>TOTP MFA Demo</h1>
+
+    <div class="section">
+        <h2>1. Generate Secret</h2>
+        <input type="text" id="userId" placeholder="Enter User ID" value="user1">
+        <button onclick="generate()">Generate Secret & QR</button>
+        <div id="qr-code"></div>
+        <p id="secret-display"></p>
+    </div>
+
+    <div class="section">
+        <h2>2. Enable MFA</h2>
+        <input type="text" id="enable-token" placeholder="Enter 6-digit code">
+        <button onclick="enable()">Enable MFA</button>
+        <div id="enable-result" class="result"></div>
+    </div>
+
+    <div class="section">
+        <h2>3. Validate MFA</h2>
+        <input type="text" id="validate-token" placeholder="Enter 6-digit code">
+        <button onclick="validate()">Validate Code</button>
+        <div id="validate-result" class="result"></div>
+    </div>
+
+    <script>
+        const userIdInput = document.getElementById('userId');
+        const url = 'http://localhost:3001';
+        async function generate() {
+            const userId = userIdInput.value;
+            const res = await fetch(`${url}/auth/generate`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId })
+            });
+            const data = await res.json();
+            // Server no longer returns secret, only uri
+
+            document.getElementById('secret-display').innerText = `Scan the QR Code below`;
+            document.getElementById('qr-code').innerHTML = '';
+            new QRCode(document.getElementById('qr-code'), data.uri);
+        }
+
+        async function enable() {
+            const userId = userIdInput.value;
+            const token = document.getElementById('enable-token').value;
+            // No secret sent here anymore
+            const res = await fetch(`${url}/auth/enable`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId, token })
+            });
+            const data = await res.json();
+
+            const el = document.getElementById('enable-result');
+            if (data.valid.valid) {
+                el.innerText = 'MFA Enabled Successfully!';
+                el.className = 'result success';
+            } else {
+                el.innerText = 'Failed to enable MFA.';
+                el.className = 'result error';
+            }
+        }
+
+        async function validate() {
+            const userId = userIdInput.value;
+            const token = document.getElementById('validate-token').value;
+            const res = await fetch(`${url}/auth/validate`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId, token })
+            });
+            const data = await res.json();
+            const el = document.getElementById('validate-result');
+            if (data.valid.valid) {
+                el.innerText = 'Code is valid!';
+                el.className = 'result success';
+            } else {
+                el.innerText = 'Invalid code.';
+                el.className = 'result error';
+            }
+        }
+    </script>
+</body>
+
+</html>
